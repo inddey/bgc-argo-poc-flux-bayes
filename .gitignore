@@ -3,3 +3,6 @@
 .ipynb_checkpoints/
 model/perdepth_lognormal_v3_1103
 model/*.hpp
+model/*.exe
+fits/all_profile_depths_binned_*.csv.gz
+fits/all_profile_depths_binned_*.csv.gz.json

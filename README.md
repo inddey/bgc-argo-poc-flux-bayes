@@ -3,17 +3,18 @@
 Log-normal models of particulate organic carbon (POC) flux at 100, 200, 500 and 900 m from BGC-Argo floats, with no
 profile effect. Part of a Bayesian statistics course project. The method follows Edwards et al. (2026, GRL).
 
-## Status (2026-11-04)
+## Status (2026-11-21)
 
 | Part | Status |
 |---|---|
 | Data cleaning (steps 0–2) | Done; can be reused |
 | One log-normal model per depth (step 3) | Done |
 | All depths in one model, comparison with Edwards et al. (step 4) | Done |
-| Test on floats the model has not seen | Not done |
-| Profile effect (the core of the proposal) | Not started |
+| Continuous-depth profile model (step 5) | Notebook/model prepared; full archive fit not run |
+| Test on floats the model has not seen | Planned in step 5; not run |
+| Profile effect (the core of the proposal) | Included in step 5 prototype; not validated |
 
-Steps 3–4 are one way to fit the data, not a template. The next parts can use a different approach.
+Steps 3–5 are one way to fit the data, not a template. The step 5 input archive is external to this repository.
 
 ## Data
 
@@ -95,43 +96,70 @@ Differences from Edwards et al.: ln σ instead of σ is linear in the predictors
 
    Our SST and Chl-a effects are clearly smaller than those they report. Each effect is per 1 SD of the predictor in its own data set, so the exact ratio cannot be read from these numbers. Our r comes mostly from four widely spaced depths, and they do not report how much of their r comes from depth alone.
 
+## Step 6: all pressure-level events
+
+Step 6 extends the four fixed-depth analyses to profile measurements across 100–950 dbar. It reads the per-profile CSV files from the external archive, averages measurements within depth bins for each profile, and calculates flux as `F = 5 × sPOC + 12 × lPOC`. sPOC is averaged over valid levels; lPOC is included only where `zoo_excluded = 0`. The continuous-depth log-normal model includes environmental predictors and float- and profile-level random intercepts, and holds out whole floats for evaluation.
+
+The full archive preprocessing completed: 80,645 profile CSVs were scanned, 80,641 had usable flux bins, and four files lacked the required columns. There were 38,568,667 valid level rows in the selected depth range before binning and other profile/covariate filters. The generated full-archive bin caches contain:
+
+| Bin width | Profile-depth bin rows |
+|---|---:|
+| 50 dbar | 1,347,873 |
+| 150 dbar | 554,897 |
+
+These are aggregated profile-by-bin rows, not independent raw sensor readings. They are counts before all later metadata and covariate filters. Increasing the bin width reduces the number of model rows, but archive preprocessing still has to read and scan the archive to create a new cache. In the pilot coverage/flux plot, flux generally decreased with depth, with substantial variation among profile-bin observations; this is descriptive, not evidence that the fitted model is reliable.
+
+The full archive has been used for preprocessing, but the model has only been fitted with a cap of up to 500 training profiles. Each selected training profile contributes multiple depth-bin rows, and held-out floats are not used in fitting. Fitting every available profile has not yet been completed; it is substantially slower because the model processes many observations and estimates profile effects. The capped fit is exploratory and should not be presented as a fit to all archive profiles. An earlier smaller pilot reported divergent transitions, maximum-treedepth hits, and R-hat values up to 1.011, so convergence diagnostics must be checked again for any later fit.
+
 ## Limits
 
-- All numbers in the notebooks are in-sample. Earlier random 90/10 splits gave similar values (K-S 0.049–0.079), but those splits share floats between training and test data.
-- There is no float effect, so profiles of one float are treated as independent and posterior widths are too narrow.
-- The results for σ and the upper tail change with the sinking speeds. With 5 and 74 m/d, median σ is 0.53–0.68 and K-S at 500 and 900 m falls to about 0.035, while the P99 ratio drops to 0.62–0.72. This run is not in this repository.
+- Steps 3–4 use the cleaned fixed-depth data; step 6 uses a separate per-level archive aggregated into depth bins. They are not directly comparable until the same profiles, flux calculation, filters, and shared depth windows are used.
+- Step 6's full-archive bin counts do not equal the final model sample: joins to profile metadata and satellite covariates and quality filters can remove rows.
+- The step 6 model has not been fitted to all eligible profiles. A cap of 500 training profiles is a computational pilot, not a full-data result.
+- Only one held-out-float split has been used so far. Repeated grouped cross-validation is still needed for a robust predictive-performance estimate.
+- Earlier step 6 sampling produced convergence warnings. Do not interpret its coefficients or predictions as final until diagnostics are satisfactory.
+- Step 6 uses 5 and 12 m/d sinking speeds to match steps 3–4. These are assumptions, not measured speeds; results may change under other choices.
+- The `on_spike` flag is reported but is not currently used to exclude observations; its meaning and handling need review.
 - Same-day Chl-a is missing mostly at |lat| > 50°, so high latitudes are under-sampled.
-- Each profile appears up to four times in step 4.
-- The density scatter in `step4_pooled_fit.ipynb` has a colour scale that saturates at 800, while the largest count is 10,202.
+- Step 4's density scatter uses a colour scale that saturates at 800, while the largest count is 10,202.
 
 ## Open tasks
 
-1. **Unseen floats:** hold out whole floats and check whether the results hold.
-2. **Weak SST and Chl-a:** try monthly satellite values, Chl-a from days or weeks earlier, or the float's own temperature and chlorophyll. The float chlorophyll needs care: check that adjusted values are used, because the existing pipeline stored raw ones.
-3. **Flux values:** compare with sediment trap data, and test other sinking speeds.
-4. **Upper tail:** try a heavier-tailed distribution, e.g. Student-t.
-5. **Profile effect:** is a high profile high at all depths, and does this capture the highest values?
+1. **Reliable all-depth fit:** resolve sampling warnings and assess runtime before increasing the training sample beyond 500 profiles. A fit using every eligible training profile remains outstanding.
+2. **Predictive validation:** repeat whole-float holdouts or use grouped cross-validation; report error and predictive-interval coverage by depth.
+3. **Step 4 comparison:** construct matched observations around 100, 200, 500, and 900 dbar and evaluate both models on the same held-out floats.
+4. **Bin-width choice:** compare 50- and 150-dbar bins for runtime, depth resolution, and stability, then document the chosen resolution.
+5. **Quality flags and filters:** review `on_spike`, the four schema-skipped profiles, and other profile-level quality rules.
+6. **Scientific checks:** compare flux against sediment-trap data, test other sinking speeds, and investigate a heavier-tailed distribution for the upper tail.
+7. **Predictors:** test monthly satellite values, lagged Chl-a, or carefully quality-controlled float temperature/chlorophyll.
 
 ## Files
 
-| File | Content |
+| File or folder | Content |
 |---|---|
-| `step0-2_data_cleaning.ipynb` | Source data, raw distributions, data cleaning |
-| `step3_fit_model.ipynb` | One model per depth |
-| `step4_pooled_fit.ipynb` | All depths in one model, comparison with Edwards et al. |
-| `source_data_perdepth.xlsx` | Per-depth values and profile information (README sheet explains the columns) |
-| `cleaned_data.csv` | The rows used in the fits |
-| `source/` | Input tables for step 0: per-depth concentrations, deep BBP, profile tags, SST and Chl-a |
-| `model/` | Stan model |
-| `fits/`, `figures/` | Posterior draws and figures |
+| `README.md` | Project description, current results, limitations, and run instructions |
+| `step0-2_data_cleaning.ipynb` | Source data, raw distributions, and data cleaning |
+| `step3_fit_model.ipynb` | Separate log-normal model at each of the four target depths |
+| `step4_pooled_fit.ipynb` | Pooled model at the four target depths and comparison with Edwards et al. |
+| `step5_all_profile_depths.ipynb` | Continuous-depth analysis from the external per-profile archive, including binning, fitting, and held-out-float checks |
+| `model/perdepth_lognormal_v3_1103.stan` | Stan model used for the fixed-depth analyses |
+| `model/all_profile_depths.stan` | Hierarchical continuous-depth Stan model used in step 6 |
+| `source_data_perdepth.xlsx`, `cleaned_data.csv` | Existing fixed-depth source and cleaned data |
+| `source/` | Input tables for the fixed-depth data cleaning and models |
+| `fits/` | Generated posterior draws and local profile-bin caches; generated caches are not source data |
+| `figures/` | Figures generated by the analyses |
+
+The per-profile archive `main_analysis_dp_le3dbar_v3_100_950.tar.gz` is external and is not included in this repository. It must be obtained separately and its local path configured in the step 6 notebook.
 
 ## Running the notebooks
 
-Run them from the repository folder, in order. Steps 3 and 4 need CmdStan, and they refit the models, so they take several minutes per fit.
+Open the repository folder in Jupyter or VS Code and run the notebooks from the repository root. The model-fitting notebooks require CmdStan in addition to the Python packages:
 
-```
+```text
 pip install numpy pandas scipy matplotlib seaborn cmcrameri openpyxl xlsxwriter cmdstanpy ipykernel
 python -m cmdstanpy.install_cmdstan
 ```
 
-The per-level profile files are not included: `source/` starts from ±10 dbar window means.
+For step 6, set `LEVEL_ARCHIVE` to the location of the external `.tar.gz` archive. `BIN_WIDTH_DBAR` controls the aggregation resolution. Set `MAX_ARCHIVE_PROFILES = None` to preprocess the full archive; a different bin width or archive limit creates a separate cache under `fits/`, so the archive must be scanned again to build it. `MAX_TRAIN_PROFILES` limits the number of training profiles after whole floats are held out. Keeping this at 500 is a practical pilot; setting it to `None` attempts to fit all remaining training profiles and may take a very long time or exceed available resources. Preprocessing the full archive does not mean that all profiles are included in the model fit.
+
+After changing settings, save the notebook and restart the kernel before rerunning the relevant cells so stale in-memory data are not reused. First run through preprocessing and inspect the row counts and depth coverage; start the model-fitting cell only when ready.
