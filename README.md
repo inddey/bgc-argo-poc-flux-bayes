@@ -109,13 +109,13 @@ The full archive preprocessing completed: 80,645 profile CSVs were scanned, 80,6
 
 These are aggregated profile-by-bin rows, not independent raw sensor readings. They are counts before all later metadata and covariate filters. Increasing the bin width reduces the number of model rows, but archive preprocessing still has to read and scan the archive to create a new cache. In the pilot coverage/flux plot, flux generally decreased with depth, with substantial variation among profile-bin observations; this is descriptive, not evidence that the fitted model is reliable.
 
-The full archive has been used for preprocessing, but the model has only been fitted with a cap of up to 500 training profiles. Each selected training profile contributes multiple depth-bin rows, and held-out floats are not used in fitting. Fitting every available profile has not yet been completed; it is substantially slower because the model processes many observations and estimates profile effects. The capped fit is exploratory and should not be presented as a fit to all archive profiles. An earlier smaller pilot reported divergent transitions, maximum-treedepth hits, and R-hat values up to 1.011, so convergence diagnostics must be checked again for any later fit.
+The full archive has been preprocessed. The latest saved fit uses 1,500 training profiles (24,993 rows across 429 floats); 143 whole floats, with 247,844 rows, were held out. On those held-out observations, population-mean predictions had MAE 0.279, RMSE 0.400, and R² 0.575 on the ln-flux scale. The run reported zero divergent transitions; the displayed beta/gamma/tau summary had a maximum R-hat of 1.008. CmdStan also reported non-fatal `normal_lpdf` warnings about invalid location or scale values during sampling. Treat these results as exploratory, not final. Fitting every eligible training profile has not been completed and is expected to take substantially longer because the model handles many observations and profile effects. Unlike the status table above, this run did evaluate one whole-float holdout; repeated splits remain an open validation task.
 
 ## Limits
 
 - Steps 3–4 use the cleaned fixed-depth data; step 6 uses a separate per-level archive aggregated into depth bins. They are not directly comparable until the same profiles, flux calculation, filters, and shared depth windows are used.
 - Step 6's full-archive bin counts do not equal the final model sample: joins to profile metadata and satellite covariates and quality filters can remove rows.
-- The step 6 model has not been fitted to all eligible profiles. A cap of 500 training profiles is a computational pilot, not a full-data result.
+- The step 6 model has not been fitted to all eligible profiles. The latest fit used a cap of 1,500 training profiles, not the full training data.
 - Only one held-out-float split has been used so far. Repeated grouped cross-validation is still needed for a robust predictive-performance estimate.
 - Earlier step 6 sampling produced convergence warnings. Do not interpret its coefficients or predictions as final until diagnostics are satisfactory.
 - Step 6 uses 5 and 12 m/d sinking speeds to match steps 3–4. These are assumptions, not measured speeds; results may change under other choices.
@@ -125,7 +125,7 @@ The full archive has been used for preprocessing, but the model has only been fi
 
 ## Open tasks
 
-1. **Reliable all-depth fit:** resolve sampling warnings and assess runtime before increasing the training sample beyond 500 profiles. A fit using every eligible training profile remains outstanding.
+1. **Reliable all-depth fit:** investigate the `normal_lpdf` warnings and assess runtime before increasing the training sample beyond 1,500 profiles. A fit using every eligible training profile remains outstanding.
 2. **Predictive validation:** repeat whole-float holdouts or use grouped cross-validation; report error and predictive-interval coverage by depth.
 3. **Step 4 comparison:** construct matched observations around 100, 200, 500, and 900 dbar and evaluate both models on the same held-out floats.
 4. **Bin-width choice:** compare 50- and 150-dbar bins for runtime, depth resolution, and stability, then document the chosen resolution.
@@ -160,6 +160,6 @@ pip install numpy pandas scipy matplotlib seaborn cmcrameri openpyxl xlsxwriter 
 python -m cmdstanpy.install_cmdstan
 ```
 
-For step 6, set `LEVEL_ARCHIVE` to the location of the external `.tar.gz` archive. `BIN_WIDTH_DBAR` controls the aggregation resolution. Set `MAX_ARCHIVE_PROFILES = None` to preprocess the full archive; a different bin width or archive limit creates a separate cache under `fits/`, so the archive must be scanned again to build it. `MAX_TRAIN_PROFILES` limits the number of training profiles after whole floats are held out. Keeping this at 500 is a practical pilot; setting it to `None` attempts to fit all remaining training profiles and may take a very long time or exceed available resources. Preprocessing the full archive does not mean that all profiles are included in the model fit.
+For step 6, set `LEVEL_ARCHIVE` to the location of the external `.tar.gz` archive. `BIN_WIDTH_DBAR` controls the aggregation resolution. Set `MAX_ARCHIVE_PROFILES = None` to preprocess the full archive; a different bin width or archive limit creates a separate cache under `fits/`, so the archive must be scanned again to build it. `MAX_TRAIN_PROFILES` limits the number of training profiles after whole floats are held out. The current notebook uses a cap of 1,500 profiles; a smaller cap is useful for a faster pilot, while setting it to `None` attempts to fit all remaining training profiles and may take a very long time or exceed available resources. Preprocessing the full archive does not mean that all profiles are included in the model fit.
 
 After changing settings, save the notebook and restart the kernel before rerunning the relevant cells so stale in-memory data are not reused. First run through preprocessing and inspect the row counts and depth coverage; start the model-fitting cell only when ready.
